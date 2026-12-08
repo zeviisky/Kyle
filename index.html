@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#5b3b91">
+    <meta name="description" content="AttendEase Student Attendance System">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AttendEase">
+
+    <title>AttendEase | Student Attendance System</title>
+
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="./attendance-icon.png">
+</head>
+
+<body>
+
+<button class="mobile-menu" id="mobileMenu">☰</button>
+
+<div class="sidebar" id="sidebar">
+
+    <div class="logo">🎓 AttendEase</div>
+
+    <nav>
+        <a href="#dashboard" class="active">🏠 Dashboard</a>
+        <a href="#students">👨‍🎓 Students</a>
+        <a href="#attendance">📋 Attendance</a>
+        <a href="#alerts">🔔 Notifications</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+        <p>✨ Student Management</p>
+        <small>Attendance made easier!</small>
+    </div>
+
+</div>
+
+<main class="main-content">
+
+    <header class="topbar">
+        <div>
+            <p class="eyebrow">STUDENT MANAGEMENT</p>
+            <h1>Attendance Dashboard</h1>
+            <p>Welcome! Manage your students' attendance.</p>
+        </div>
+
+        <div class="top-actions">
+            <div class="date-display" id="todayDate"></div>
+            <button class="install-btn" id="installButton">
+                ⬇ Install App
+            </button>
+        </div>
+    </header>
+
+    <!-- DASHBOARD -->
+
+    <section id="dashboard">
+
+        <div class="stats-grid">
+
+            <div class="stat-card purple">
+                <span>👨‍🎓</span>
+                <p>Total Students</p>
+                <h2 id="totalStudents">0</h2>
+            </div>
+
+            <div class="stat-card green">
+                <span>✅</span>
+                <p>Present Today</p>
+                <h2 id="presentCount">0</h2>
+            </div>
+
+            <div class="stat-card pink">
+                <span>❌</span>
+                <p>Absent Today</p>
+                <h2 id="absentCount">0</h2>
+            </div>
+
+            <div class="stat-card orange">
+                <span>⏰</span>
+                <p>Late Today</p>
+                <h2 id="lateCount">0</h2>
+            </div>
+
+        </div>
+
+        <div class="content-card">
+
+            <div class="section-heading">
+                <div>
+                    <h2>📊 Attendance Overview</h2>
+                    <p>Today's attendance summary</p>
+                </div>
+            </div>
+
+            <div class="overview">
+
+                <div class="progress-circle" id="progressCircle">
+                    <span id="attendanceRate">0%</span>
+                </div>
+
+                <div>
+                    <h3>Attendance Rate</h3>
+                    <p>Percentage of students marked present or late today.</p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- STUDENT RECORDS -->
+
+    <section id="students" class="content-card">
+
+        <div class="section-heading">
+            <div>
+                <h2>👨‍🎓 Student Records</h2>
+                <p>Register and manage your students.</p>
+            </div>
+        </div>
+
+        <form id="studentForm" class="student-form">
+
+            <div class="input-group">
+                <label for="studentId">Student ID</label>
+                <input type="text" id="studentId"
+                       placeholder="Enter student ID" required>
+            </div>
+
+            <div class="input-group">
+                <label for="studentName">Full Name</label>
+                <input type="text" id="studentName"
+                       placeholder="Enter full name" required>
+            </div>
+
+            <div class="input-group">
+                <label for="studentSection">Section</label>
+                <input type="text" id="studentSection"
+                       placeholder="Enter section" required>
+            </div>
+
+            <button type="submit" class="primary-btn">
+                + Add Student
+            </button>
+
+        </form>
+
+        <div class="table-tools">
+            <input type="search" id="searchStudent"
+                   placeholder="🔍 Search student...">
+        </div>
+
+        <div class="table-container">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Section</th>
+                        <th>Attendance</th>
+                        <th>Percentage</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="studentTable"></tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+    <!-- ATTENDANCE MONITORING -->
+
+    <section id="attendance" class="content-card">
+
+        <div class="section-heading">
+            <div>
+                <h2>📋 Attendance Monitoring</h2>
+                <p>Record the attendance of your students.</p>
+            </div>
+        </div>
+
+        <div class="attendance-controls">
+
+            <div class="input-group">
+                <label for="attendanceDate">Select Date</label>
+                <input type="date" id="attendanceDate">
+            </div>
+
+            <button class="primary-btn" id="saveAttendance">
+                💾 Save Attendance
+            </button>
+
+            <button class="secondary-btn" id="exportCsv">
+                ↧ Export CSV
+            </button>
+
+        </div>
+
+        <div class="table-container">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Section</th>
+                        <th>Attendance Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="attendanceTable"></tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+    <!-- NOTIFICATIONS -->
+
+    <section id="alerts" class="content-card">
+
+        <div class="section-heading">
+            <div>
+                <h2>🔔 Attendance Notifications</h2>
+                <p>Students who need attendance monitoring.</p>
+            </div>
+        </div>
+
+        <div id="notificationList"></div>
+
+    </section>
+
+    <footer>
+        <p>💜 AttendEase | Student Attendance Monitoring System</p>
+        <small>Your records are saved on this device.</small>
+    </footer>
+
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="app.js"></script>
+
+</body>
+</html>
