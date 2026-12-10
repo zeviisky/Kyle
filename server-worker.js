@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "attendease-cache-v1";
+const CACHE_NAME = "attendease-cache-v2";
 
 const APP_FILES = [
     "./",
@@ -50,6 +50,9 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
 
     if (event.request.method !== "GET") return;
+
+    // Always fetch live data from the database API.
+    if (new URL(event.request.url).pathname.startsWith("/api/")) return;
 
     event.respondWith(
 

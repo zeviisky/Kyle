@@ -1,20 +1,78 @@
 
 const $ = id => document.getElementById(id);
 
-const STORAGE_KEY = "attendease-data-v1";
+// Older versions kept everything in the browser under this key.
+// It is now only read once, to import existing data into the database.
+const LEGACY_STORAGE_KEY = "attendease-data-v1";
 
 const today = new Date().toLocaleDateString("en-CA");
 
-let data = JSON.parse(
-    localStorage.getItem(STORAGE_KEY) ||
-    '{"students":[],"records":{}}'
-);
+let data = { students: [], records: {} };
 
 let installPrompt = null;
 
-const saveData = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-};
+// DATABASE API
+
+async function api(path, options = {}) {
+
+    const res = await fetch(path, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
+    });
+
+    if (!res.ok) {
+        let message = "Something went wrong. Please try again.";
+        try {
+            const body = await res.json();
+            if (body && body.error) message = body.error;
+        } catch {}
+        throw new Error(message);
+    }
+
+    return res.status === 204 ? null : res.json();
+}
+
+async function loadData() {
+    data = await api("/api/data");
+}
+
+async function importLegacyData() {
+
+    const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+
+    if (!raw) return;
+
+    let legacy;
+
+    try {
+        legacy = JSON.parse(raw);
+    } catch {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+        return;
+    }
+
+    if (!legacy || !Array.isArray(legacy.students) || !legacy.students.length) {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+        return;
+    }
+
+    const result = await api("/api/import", {
+        method: "POST",
+        body: JSON.stringify(legacy)
+    });
+
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+
+    if (result.addedStudents || result.addedRecords) {
+        toast(
+            `Imported ${result.addedStudents} student(s) and ` +
+            `${result.addedRecords} attendance record(s) from this device.`
+        );
+    }
+}
 
 const escapeHTML = s => String(s).replace(/[&<>"']/g, c => ({
     "&": "&amp;",
@@ -218,9 +276,11 @@ function render() {
 
 // ADD STUDENT
 
-$("studentForm").addEventListener("submit", e => {
+$("studentForm").addEventListener("submit", async e => {
 
     e.preventDefault();
+
+    const form = e.target;
 
     const id = $("studentId").value.trim();
     const name = $("studentName").value.trim();
@@ -235,24 +295,35 @@ $("studentForm").addEventListener("submit", e => {
         return;
     }
 
-    data.students.push({
-        id,
-        name,
-        section
-    });
+    const button = form.querySelector("button[type=submit]");
 
-    saveData();
+    button.disabled = true;
 
-    e.target.reset();
+    try {
 
-    render();
+        const student = await api("/api/students", {
+            method: "POST",
+            body: JSON.stringify({ id, name, section })
+        });
 
-    toast("Student added successfully.");
+        data.students.push(student);
+
+        form.reset();
+
+        render();
+
+        toast("Student added successfully.");
+
+    } catch (err) {
+        toast(err.message);
+    } finally {
+        button.disabled = false;
+    }
 });
 
 // DELETE STUDENT
 
-$("studentTable").addEventListener("click", e => {
+$("studentTable").addEventListener("click", async e => {
 
     const id = e.target.dataset.delete;
 
@@ -262,19 +333,28 @@ $("studentTable").addEventListener("click", e => {
         return;
     }
 
-    data.students = data.students.filter(
-        s => s.id !== id
-    );
+    try {
 
-    Object.values(data.records).forEach(day => {
-        delete day[id];
-    });
+        await api(
+            "/api/students?id=" + encodeURIComponent(id),
+            { method: "DELETE" }
+        );
 
-    saveData();
+        data.students = data.students.filter(
+            s => s.id !== id
+        );
 
-    render();
+        Object.values(data.records).forEach(day => {
+            delete day[id];
+        });
 
-    toast("Student removed.");
+        render();
+
+        toast("Student removed.");
+
+    } catch (err) {
+        toast(err.message);
+    }
 });
 
 // SEARCH STUDENT
@@ -283,7 +363,7 @@ $("searchStudent").addEventListener("input", render);
 
 // RECORD ATTENDANCE
 
-$("attendanceTable").addEventListener("change", e => {
+$("attendanceTable").addEventListener("change", async e => {
 
     const id = e.target.dataset.status;
 
@@ -291,17 +371,39 @@ $("attendanceTable").addEventListener("change", e => {
 
     const date = $("attendanceDate").value || today;
 
+    const status = e.target.value || null;
+
     data.records[date] = data.records[date] || {};
 
-    if (e.target.value) {
-        data.records[date][id] = e.target.value;
+    const previous = data.records[date][id];
+
+    if (status) {
+        data.records[date][id] = status;
     } else {
         delete data.records[date][id];
     }
 
-    saveData();
-
     render();
+
+    try {
+
+        await api("/api/attendance", {
+            method: "PUT",
+            body: JSON.stringify({ studentId: id, date, status })
+        });
+
+    } catch (err) {
+
+        if (previous) {
+            data.records[date][id] = previous;
+        } else {
+            delete data.records[date][id];
+        }
+
+        render();
+
+        toast("Could not save attendance: " + err.message);
+    }
 });
 
 // DATE SELECTION
@@ -312,7 +414,7 @@ $("attendanceDate").addEventListener("change", render);
 
 // SAVE ATTENDANCE
 
-$("saveAttendance").addEventListener("click", () => {
+$("saveAttendance").addEventListener("click", async () => {
 
     const date = $("attendanceDate").value;
 
@@ -326,7 +428,12 @@ $("saveAttendance").addEventListener("click", () => {
         getRecord(date, s.id) === "Not marked"
     ).length;
 
-    saveData();
+    try {
+        await loadData();
+    } catch (err) {
+        toast("Could not reach the database: " + err.message);
+        return;
+    }
 
     render();
 
@@ -456,3 +563,20 @@ if (
 // INITIAL DISPLAY
 
 render();
+
+(async () => {
+
+    try {
+        await importLegacyData();
+    } catch (err) {
+        toast("Could not import data saved on this device: " + err.message);
+    }
+
+    try {
+        await loadData();
+        render();
+    } catch (err) {
+        toast("Could not load data from the database: " + err.message);
+    }
+
+})();
